@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>3×3 BOSS QUEST</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1b293d;--panel2:#24364e;--line:#3b506b;--text:#eef4ff;--muted:#a9bad0;--gold:#ffd166;--green:#54d69a;--red:#ff7373;--blue:#7eb6ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101827,#17263a);color:var(--text);font-family:system-ui,-apple-system,sans-serif;padding:16px 12px 30px}
+main{max-width:620px;margin:auto}h1{text-align:center;font-size:25px;margin:5px 0 3px;letter-spacing:1px}.sub{text-align:center;color:var(--muted);font-size:12px;margin-bottom:16px}
+.panel{background:rgba(27,41,61,.96);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 8px 24px #0003}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:var(--panel2);padding:9px;border-radius:11px;text-align:center}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:18px}
+.bar{height:9px;background:#101827;border-radius:20px;overflow:hidden;margin-top:6px}.bar>i{display:block;height:100%;border-radius:20px;transition:width .2s}.hp i{background:linear-gradient(90deg,#2fc77b,#8be5a9)}.xp i{background:linear-gradient(90deg,#4f9fff,#9bceff)}
+.map{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tile{min-height:94px;border:1px solid var(--line);border-radius:13px;background:#22334a;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative;cursor:pointer;padding:7px;transition:.15s}.tile:disabled{cursor:default;opacity:.82}.tile.available{outline:2px solid var(--gold);background:#34445a}.tile.current{border:2px solid var(--green);background:#1d4a43}.tile.done{opacity:.52}.tile .emoji{font-size:28px}.tile .name{font-size:11px;color:var(--muted)}.tile .you{position:absolute;top:5px;right:6px;font-size:10px;color:var(--green);font-weight:800}
+.legend{font-size:11px;color:var(--muted);margin-top:9px;text-align:center}
+h2{font-size:16px;margin:0 0 10px}.eventTitle{font-size:19px;font-weight:800;margin-bottom:6px}.description{color:var(--muted);font-size:13px;line-height:1.6;min-height:38px}
+button{border:0;border-radius:11px;padding:12px 14px;font-weight:800;font-size:14px;color:#102033;background:var(--gold);cursor:pointer}button:disabled{opacity:.35;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1;min-width:110px}.secondary{background:#405774;color:white}.danger{background:#a94350;color:white}.good{background:#25865d;color:white}
+.battle{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.fighter{background:var(--panel2);border-radius:12px;padding:11px;text-align:center}.fighter .face{font-size:34px}.fighter strong{display:block}.fighter small{color:var(--muted)}.log{background:#101827;border-radius:10px;padding:10px;min-height:74px;max-height:150px;overflow:auto;font-size:12px;line-height:1.65;color:#d7e3f4}.log p{margin:0 0 3px}.notice{font-size:12px;color:var(--muted);line-height:1.6}.hidden{display:none!important}.center{text-align:center}.result{font-size:24px;font-weight:900;margin:8px 0}.footer{text-align:center;color:#8497b0;font-size:10px;margin-top:16px}
+@media(max-width:380px){.tile{min-height:82px}.tile .emoji{font-size:24px}.stats{gap:5px}.stat{padding:8px 4px}}
+</style>
+</head>
+<body>
+<main>
+<h1>⚔️ 3×3 BOSS QUEST</h1><div class="sub">9マスを探索し、装備を整えてボスを倒そう！</div>
+<section class="panel">
+ <div class="stats">
+  <div class="stat"><small>LEVEL</small><strong id="level">Lv.1</strong></div>
+  <div class="stat"><small>HP</small><strong id="hpText">100 / 100</strong><div class="bar hp"><i id="hpBar" style="width:100%"></i></div></div>
+  <div class="stat"><small>ATTACK</small><strong id="atk">10</strong></div>
+ </div>
+ <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:12px"><span>経験値</span><strong id="xpText">0 / 15 EXP</strong></div>
+ <div class="bar xp"><i id="xpBar" style="width:0%"></i></div>
+ <div style="display:flex;justify-content:space-between;margin-top:9px;font-size:12px;color:var(--muted)"><span id="weapon">装備：木の剣</span><span id="potions">回復薬：1個</span></div>
+</section>
+<section class="panel">
+ <h2>🗺️ 探索マップ</h2>
+ <div class="map" id="map"></div>
+ <div class="legend">黄色い枠が移動可能なマス（上下左右のみ）</div>
+</section>
+<section class="panel" id="eventPanel">
+ <div class="eventTitle" id="eventTitle">冒険の始まり</div>
+ <div class="description" id="description">隣のマスを選んで探索を始めよう。すべてのマスを調べる必要はありません。</div>
+ <div class="actions" id="eventActions"><button onclick="showHelp()">遊び方</button><button class="secondary" onclick="resetGame()">最初から</button></div>
+</section>
+<section class="panel hidden" id="battlePanel">
+ <h2>⚔️ BATTLE</h2>
+ <div class="battle">
+  <div class="fighter"><div class="face">🧙</div><strong>あなた</strong><small id="playerBattle">HP 100 / 100</small><div class="bar hp"><i id="playerBattleBar" style="width:100%"></i></div></div>
+  <div class="fighter"><div class="face" id="enemyFace">👾</div><strong id="enemyName">スライム</strong><small id="enemyBattle">HP 30 / 30</small><div class="bar hp"><i id="enemyBar" style="width:100%;background:#ff7373"></i></div></div>
+ </div>
+ <div class="log" id="battleLog" aria-live="polite"></div>
+ <div class="actions" id="battleActions"><button onclick="attack()">⚔️ 攻撃</button><button class="secondary" onclick="usePotion()">🧪 回復薬</button><button class="danger" onclick="flee()">逃げる</button></div>
+</section>
+<div class="footer">3×3 BOSS QUEST · ブラウザで遊べるミニRPG</div>
+</main>
+<script>
+const initialTiles=[
+ {type:'start',icon:'🏕️',name:'スタート'},
+ {type:'enemy',icon:'🟢',name:'スライム'},
+ {type:'weapon',icon:'🗡️',name:'武器の宝箱'},
+ {type:'enemy',icon:'👺',name:'ゴブリン'},
+ {type:'heal',icon:'❤️',name:'回復の泉'},
+ {type:'enemy',icon:'🦍',name:'オーク'},
+ {type:'enemy',icon:'💀',name:'スケルトン'},
+ {type:'weapon',icon:'⚔️',name:'武器の宝箱'},
+ {type:'boss',icon:'🐉',name:'ドラゴン'}
+];
+const enemies={
+ 1:{name:'スライム',face:'🟢',hp:28,atk:6,xp:50},
+ 3:{name:'ゴブリン',face:'👺',hp:42,atk:9,xp:55},
+ 5:{name:'オーク',face:'🦍',hp:58,atk:12,xp:60},
+ 6:{name:'スケルトン',face:'💀',hp:68,atk:14,xp:65},
+ 8:{name:'ドラゴン',face:'🐉',hp:190,atk:19,xp:100,boss:true}
+};
+const thresholds=[15,20,25,30,35,35,40,45,50];
+let state;
+function fresh(){return {level:1,maxHp:100,hp:100,baseAtk:10,xp:0,weapon:0,weaponName:'木の剣',potions:1,pos:0,visited:[true,false,false,false,false,false,false,false,false],cleared:[],battle:null,over:false,won:false,tiles:initialTiles.map(x=>({...x}))};}
+function resetGame(){state=fresh();document.getElementById('battlePanel').classList.add('hidden');document.getElementById('eventPanel').classList.remove('hidden');document.getElementById('eventTitle').textContent='冒険の始まり';document.getElementById('description').textContent='隣のマスを選んで探索を始めよう。すべてのマスを調べる必要はありません。';document.getElementById('eventActions').innerHTML='<button onclick="showHelp()">遊び方</button><button class="secondary" onclick="resetGame()">最初から</button>';render();}
+function totalAtk(){return state.baseAtk+state.weapon;}
+function nextXp(){return state.level>=10?0:thresholds[state.level-1];}
+function render(){
+ document.getElementById('level').textContent='Lv.'+state.level;
+ document.getElementById('hpText').textContent=state.hp+' / '+state.maxHp;
+ document.getElementById('hpBar').style.width=(100*state.hp/state.maxHp)+'%';
+ document.getElementById('atk').textContent=totalAtk();
+ document.getElementById('xpText').textContent=state.level>=10?'MAX LEVEL':state.xp+' / '+nextXp()+' EXP';
+ document.getElementById('xpBar').style.width=(state.level>=10?100:100*state.xp/nextXp())+'%';
+ document.getElementById('weapon').textContent='装備：'+state.weaponName;
+ document.getElementById('potions').textContent='回復薬：'+state.potions+'個';
+ const map=document.getElementById('map');map.innerHTML='';
+ state.tiles.forEach((t,i)=>{
+  const b=document.createElement('button');b.className='tile';const near=Math.abs(Math.floor(i/3)-Math.floor(state.pos/3))+Math.abs(i%3-state.pos%3)===1;
+  if(i===state.pos)b.classList.add('current');if(state.cleared.includes(i))b.classList.add('done');if(near&&!state.over&&!state.battle)b.classList.add('available');
+  b.disabled=state.over||!!state.battle||!near||state.cleared.includes(i);
+  b.innerHTML='<span class="emoji">'+(state.cleared.includes(i)?'✓':t.icon)+'</span><span class="name">'+(state.cleared.includes(i)?'クリア':t.name)+'</span>'+(i===state.pos?'<span class="you">YOU</span>':'');
+  b.onclick=()=>move(i);map.appendChild(b);
+ });
+}
+function move(i){if(state.over||state.battle)return;const near=Math.abs(Math.floor(i/3)-Math.floor(state.pos/3))+Math.abs(i%3-state.pos%3);if(near!==1||state.cleared.includes(i))return;state.pos=i;state.visited[i]=true;render();trigger(i);}
+function trigger(i){
+ const t=state.tiles[i];const panel=document.getElementById('eventPanel'),actions=document.getElementById('eventActions');panel.classList.remove('hidden');document.getElementById('battlePanel').classList.add('hidden');
+ if(t.type==='enemy'||t.type==='boss'){startBattle(i);return;}
+ if(t.type==='weapon'){
+  const weapons=[{power:7,name:'鉄の剣'},{power:12,name:'騎士の剣'}];let w=weapons[state.weapon>0?1:0];state.weapon=w.power;state.weaponName=w.name;state.cleared.push(i);
+  document.getElementById('eventTitle').textContent='🎁 '+w.nameを獲得！';document.getElementById('description').textContent='攻撃力が+'+w.power+'されました。現在の攻撃力は'+totalAtk()+'です。';
+ }else if(t.type==='heal'){
+  const before=state.hp;state.hp=Math.min(state.maxHp,state.hp+55);state.potions++;state.cleared.push(i);
+  document.getElementById('eventTitle').textContent='❤️ 回復の泉';document.getElementById('description').textContent='HPが'+(state.hp-before)+'回復し、回復薬を1個手に入れた！';
+ }else{
+  document.getElementById('eventTitle').textContent='🏕️ 冒険の始まり';document.getElementById('description').textContent='準備はできた。隣のマスへ進もう。';
+ }
+ actions.innerHTML='<button onclick="continueExplore()">探索を続ける</button><button class="secondary" onclick="showHelp()">遊び方</button>';render();
+}
+function continueExplore(){document.getElementById('eventTitle').textContent='次はどこへ？';document.getElementById('description').textContent='黄色い枠の隣接マスを選んでください。';document.getElementById('eventActions').innerHTML='<button class="secondary" onclick="resetGame()">最初から</button>';render();}
+function startBattle(i){
+ const e=enemies[i];state.battle={...e,maxHp:e.hp,hp:e.hp,index:i};document.getElementById('eventPanel').classList.add('hidden');document.getElementById('battlePanel').classList.remove('hidden');document.getElementById('enemyFace').textContent=e.face;document.getElementById('enemyName').textContent=e.name;document.getElementById('battleLog').innerHTML='<p>'+e.name+'が現れた！</p>';updateBattle();render();
+}
+function log(s){const el=document.getElementById('battleLog');el.innerHTML+='<p>'+s+'</p>';el.scrollTop=el.scrollHeight;}
+function updateBattle(){const b=state.battle;if(!b)return;document.getElementById('playerBattle').textContent='HP '+state.hp+' / '+state.maxHp;document.getElementById('playerBattleBar').style.width=(100*state.hp/state.maxHp)+'%';document.getElementById('enemyBattle').textContent='HP '+Math.max(0,b.hp)+' / '+b.maxHp;document.getElementById('enemyBar').style.width=(100*Math.max(0,b.hp)/b.maxHp)+'%';}
+function attack(){const b=state.battle;if(!b)return;const damage=totalAtk();b.hp-=damage;log('あなたの攻撃！ '+damage+'ダメージ！');if(b.hp<=0){winBattle();return;}state.hp=Math.max(0,state.hp-b.atk);log(b.name+'の反撃！ '+b.atk+'ダメージを受けた。');updateBattle();if(state.hp<=0)gameOver();render();}
+function usePotion(){if(!state.battle||state.potions<=0)return;state.potions--;const heal=Math.min(45,state.maxHp-state.hp);state.hp+=heal;log('回復薬を使った。HPが'+heal+'回復！');const b=state.battle;state.hp=Math.max(0,state.hp-b.atk);log(b.name+'の反撃！ '+b.atk+'ダメージ。');updateBattle();if(state.hp<=0)gameOver();render();}
+function flee(){const b=state.battle;if(!b||b.boss){log('ボスからは逃げられない！');return;}state.hp=Math.max(0,state.hp-b.atk);log('逃げ出した！反撃を受けた。経験値は獲得できない。');if(state.hp<=0){gameOver();return;}state.battle=null;document.getElementById('battlePanel').classList.add('hidden');document.getElementById('eventPanel').classList.remove('hidden');document.getElementById('eventTitle').textContent='撤退した';document.getElementById('description').textContent='この敵はまだ残っている。準備を整えて再挑戦しよう。';document.getElementById('eventActions').innerHTML='<button onclick="retryEnemy()">再挑戦</button><button class="secondary" onclick="continueExplore()">探索を続ける</button>';render();}
+function retryEnemy(){startBattle(state.pos);}
+function winBattle(){const b=state.battle;log(b.name+'を倒した！ '+b.xp+' EXP獲得！');state.xp+=b.xp;state.cleared.push(b.index);const boss=b.boss;state.battle=null;while(state.level<10&&state.xp>=nextXp()){state.xp-=nextXp();state.level++;state.maxHp+=10;state.baseAtk+=2;state.hp=Math.min(state.maxHp,state.hp+25);log('レベルアップ！ Lv.'+state.level+'になった！ 最大HP・攻撃力が上昇し、HPが回復！');}
+ updateBattle();document.getElementById('battleActions').innerHTML='<button onclick="afterBattle()">探索を続ける</button>';if(boss){state.won=true;state.over=true;document.getElementById('battleActions').innerHTML='<button onclick="showEnding()">結果を見る</button>';log('ドラゴンを撃破！クエストクリア！');}render();}
+function afterBattle(){document.getElementById('battlePanel').classList.add('hidden');document.getElementById('eventPanel').classList.remove('hidden');document.getElementById('eventTitle').textContent='🏆 勝利！';document.getElementById('description').textContent='敵を倒して'+state.xp+' EXP（次のレベルまで'+(state.level>=10?'上限到達':nextXp()-state.xp)+'）になった。';document.getElementById('eventActions').innerHTML='<button onclick="continueExplore()">探索を続ける</button>';render();}
+function gameOver(){state.over=true;document.getElementById('battleActions').innerHTML='<button onclick="resetGame()">もう一度挑戦</button>';log('HPが0になった……ゲームオーバー。');render();}
+function showEnding(){document.getElementById('battlePanel').classList.add('hidden');document.getElementById('eventPanel').classList.remove('hidden');document.getElementById('eventTitle').textContent='🏆 QUEST CLEAR!';document.getElementById('description').innerHTML='ドラゴンを撃破した！<br>最終レベル：Lv.'+state.level+' ／ 攻撃力：'+totalAtk()+' ／ 残りHP：'+state.hp;document.getElementById('eventActions').innerHTML='<button onclick="resetGame()">もう一度プレイ</button>';render();}
+function showHelp(){alert('【遊び方】\\n・黄色い枠の上下左右のマスへ1マス移動できます。\\n・各マスのイベントは1回だけ発生します。\\n・敵を倒すと経験値を獲得し、レベルアップします。\\n・武器を拾うと攻撃力が上がります。\\n・回復の泉ではHPと回復薬を獲得できます。\\n・ボスからは逃げられません。右下のドラゴンを倒せばクリア！');}
+resetGame();
+</script>
+</body>
+</html>
